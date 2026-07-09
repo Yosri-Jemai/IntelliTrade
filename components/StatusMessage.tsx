@@ -1,7 +1,4 @@
-// app/components/StatusMessage.tsx
 'use client';
-
-import React from 'react';
 
 interface StatusMessageProps {
     message: string;
@@ -14,16 +11,15 @@ export default function StatusMessage({ message, type }: StatusMessageProps) {
     const isError = type === 'error';
     const isLoading = type === 'loading';
 
-    const baseClasses =
-        'mt-4 py-3 px-4 rounded-lg text-[13px] transition-all duration-200';
+    const baseClasses = 'mt-4 py-3 px-4 rounded-xl text-sm transition-all';
     const typeClasses = isError
-        ? 'bg-[#fef0f0] text-[#c0392b]'
-        : 'bg-[#eaf2ff] text-[#1a2b4c]';
+        ? 'bg-red-50 text-red-700'
+        : 'bg-blue-50 text-blue-700';
 
     return (
         <div className={`${baseClasses} ${typeClasses}`}>
             {isLoading && (
-                <span className="inline-block w-3.5 h-3.5 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin mr-2 align-middle" />
+                <span className="inline-block w-3.5 h-3.5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mr-2 align-middle" />
             )}
             {message}
         </div>

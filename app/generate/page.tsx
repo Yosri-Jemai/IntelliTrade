@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Navbar from '@/components/Navbar';
 import Header from '@/components/Header';
 import Tabs from '@/components/Tabs';
 import ReportForm from '@/components/ReportForm';
@@ -10,16 +11,6 @@ import ResultSection from '@/components/ResultSection';
 
 export default function GeneratorPage() {
     const router = useRouter();
-
-    // ----- Auth check -----
-    // useEffect(() => {
-    //     const userId = document.cookie
-    //         .split('; ')
-    //         .find(row => row.startsWith('userId='));
-    //     if (!userId) {
-    //         router.push('/login');
-    //     }
-    // }, [router]);
 
     // ----- Tab state -----
     const [activeTab, setActiveTab] = useState<'report' | 'chart'>('report');
@@ -83,13 +74,13 @@ export default function GeneratorPage() {
     const generate = async (type: 'report' | 'chart', url: string) => {
         const question = type === 'report' ? reportQuestion : chartQuestion;
         if (!question.trim()) {
-            setStatus(type, 'Please enter a question first.', 'error');
+            setStatus(type, 'Veuillez saisir une question.', 'error');
             return;
         }
 
         const setLoading = type === 'report' ? setIsReportLoading : setIsChartLoading;
         setLoading(true);
-        setStatus(type, 'Sending request to n8n... (this may take 1–3 minutes while Ollama processes)', 'loading');
+        setStatus(type, 'Envoi de la requête à n8n... (cela peut prendre 1 à 3 minutes)', 'loading');
 
         try {
             const res = await fetch(url, {
@@ -98,41 +89,23 @@ export default function GeneratorPage() {
                 body: JSON.stringify({ question }),
             });
 
-            if (!res.ok) {
-                throw new Error(`Server returned ${res.status}`);
-            }
-
+            if (!res.ok) throw new Error(`Erreur serveur ${res.status}`);
             const blob = await res.blob();
-
-            if (blob.size < 100) {
-                throw new Error('Response too small — workflow may have failed');
-            }
+            if (blob.size < 100) throw new Error('Réponse trop petite – le workflow a peut‑être échoué');
 
             const objectUrl = URL.createObjectURL(blob);
-            const title = type === 'report' ? 'Text Report' : 'Chart Analysis';
+            const title = type === 'report' ? 'Rapport texte' : 'Analyse graphique';
 
-            // Revoke old URL
-            if (type === 'report' && reportResult) {
-                URL.revokeObjectURL(reportResult.url);
-            } else if (type === 'chart' && chartResult) {
-                URL.revokeObjectURL(chartResult.url);
-            }
+            if (type === 'report' && reportResult) URL.revokeObjectURL(reportResult.url);
+            else if (type === 'chart' && chartResult) URL.revokeObjectURL(chartResult.url);
 
-            // Store result
-            if (type === 'report') {
-                setReportResult({ url: objectUrl, title });
-            } else {
-                setChartResult({ url: objectUrl, title });
-            }
+            if (type === 'report') setReportResult({ url: objectUrl, title });
+            else setChartResult({ url: objectUrl, title });
 
             clearStatus(type);
         } catch (err) {
-            const errorMsg = err instanceof Error ? err.message : 'Unknown error';
-            setStatus(
-                type,
-                `Error: ${errorMsg}. Check n8n is running and workflow is published.`,
-                'error'
-            );
+            const errorMsg = err instanceof Error ? err.message : 'Erreur inconnue';
+            setStatus(type, `Erreur : ${errorMsg}. Vérifiez que n8n est en cours d’exécution.`, 'error');
         } finally {
             setLoading(false);
         }
@@ -142,74 +115,47 @@ export default function GeneratorPage() {
     const handleGenerateChart = () => generate('chart', CHART_URL);
 
     const handleExampleClick = (type: 'report' | 'chart', text: string) => {
-        if (type === 'report') {
-            setReportQuestion(text);
-        } else {
-            setChartQuestion(text);
-        }
+        if (type === 'report') setReportQuestion(text);
+        else setChartQuestion(text);
     };
 
-    const handleTabChange = (tab: 'report' | 'chart') => {
-        setActiveTab(tab);
-    };
-
-    // ----- Sign out -----
-    const handleSignOut = () => {
-        document.cookie = 'userId=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
-        router.push('/login');
-    };
+    const handleTabChange = (tab: 'report' | 'chart') => setActiveTab(tab);
 
     // ----- Render -----
     return (
-        <div className="min-h-screen bg-[#f4f6f9] py-10 px-5">
-            <div className="max-w-4xl mx-auto">
-                {/* Navigation */}
-                <div className="flex justify-between items-center mb-8">
-                    <button
-                        onClick={() => router.push('/')}
-                        className="text-blue-600 hover:text-blue-800 flex items-center gap-2"
-                    >
-                        ← Back to Home
-                    </button>
-                    <button
-                        onClick={handleSignOut}
-                        className="text-slate-500 hover:text-slate-700 text-sm"
-                    >
-                        Sign Out
-                    </button>
+        <>
+            <Navbar />
+            <div className="min-h-screen bg-slate-100 py-10 px-5">
+                <div className="max-w-4xl mx-auto">
+                    <Header />
+                    <Tabs activeTab={activeTab} onTabChange={handleTabChange} />
+                    <ReportForm
+                        isActive={activeTab === 'report'}
+                        question={reportQuestion}
+                        onQuestionChange={setReportQuestion}
+                        onExampleClick={(text) => handleExampleClick('report', text)}
+                        onGenerate={handleGenerateReport}
+                        isLoading={isReportLoading}
+                        status={reportStatus}
+                    />
+                    <ChartForm
+                        isActive={activeTab === 'chart'}
+                        question={chartQuestion}
+                        onQuestionChange={setChartQuestion}
+                        onExampleClick={(text) => handleExampleClick('chart', text)}
+                        onGenerate={handleGenerateChart}
+                        isLoading={isChartLoading}
+                        status={chartStatus}
+                    />
+                    <ResultSection
+                        visible={currentResult !== null}
+                        title={currentResult?.title || ''}
+                        pdfUrl={currentResult?.url || ''}
+                        question={activeTab === 'report' ? reportQuestion : chartQuestion}
+                        type={activeTab}
+                    />
                 </div>
-
-                <Header />
-                <Tabs activeTab={activeTab} onTabChange={handleTabChange} />
-
-                <ReportForm
-                    isActive={activeTab === 'report'}
-                    question={reportQuestion}
-                    onQuestionChange={setReportQuestion}
-                    onExampleClick={(text) => handleExampleClick('report', text)}
-                    onGenerate={handleGenerateReport}
-                    isLoading={isReportLoading}
-                    status={reportStatus}
-                />
-
-                <ChartForm
-                    isActive={activeTab === 'chart'}
-                    question={chartQuestion}
-                    onQuestionChange={setChartQuestion}
-                    onExampleClick={(text) => handleExampleClick('chart', text)}
-                    onGenerate={handleGenerateChart}
-                    isLoading={isChartLoading}
-                    status={chartStatus}
-                />
-
-                <ResultSection
-                    visible={currentResult !== null}
-                    title={currentResult?.title || ''}
-                    pdfUrl={currentResult?.url || ''}
-                    question={activeTab === 'report' ? reportQuestion : chartQuestion}
-                    type={activeTab}
-                />
             </div>
-        </div>
+        </>
     );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Navbar from '@/components/Navbar';
 
 interface ReportItem {
     id: number;
@@ -35,87 +35,70 @@ export default function HistoryPage() {
 
     useEffect(() => {
         const term = searchTerm.toLowerCase().trim();
-        if (!term) {
-            setFiltered(reports);
-        } else {
-            setFiltered(
-                reports.filter((r) =>
-                    r.question.toLowerCase().includes(term)
-                )
-            );
-        }
+        if (!term) setFiltered(reports);
+        else setFiltered(reports.filter((r) => r.question.toLowerCase().includes(term)));
     }, [searchTerm, reports]);
 
-    const handleView = (id: number) => {
-        // Open PDF in a new tab using the download endpoint
-        window.open(`/api/reports/${id}`, '_blank');
-    };
+    const handleView = (id: number) => window.open(`/api/reports/${id}`, '_blank');
 
     return (
-        <div className="min-h-screen bg-[#f4f6f9] p-8">
-            <div className="max-w-4xl mx-auto">
-                <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
-                    <h1 className="text-2xl font-bold text-[#1a2b4c]">📋 Saved Reports</h1>
-                    <Link href="/" className="text-[#3b82f6] hover:underline">
-                        ← Back to Generator
-                    </Link>
-                </div>
+        <>
+            <Navbar />
+            <div className="min-h-screen bg-slate-100 p-8">
+                <div className="max-w-4xl mx-auto">
+                    <h1 className="text-2xl font-bold text-slate-900 mb-6">📋 Rapports sauvegardés</h1>
 
-                {/* Search bar */}
-                <div className="mb-6">
-                    <input
-                        type="text"
-                        placeholder="Search by question/title..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full p-3 border border-[#e8ecf0] rounded-lg focus:border-[#3b82f6] outline-none"
-                    />
-                </div>
+                    <div className="mb-6">
+                        <input
+                            type="text"
+                            placeholder="Rechercher par question / titre..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full p-3 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                        />
+                    </div>
 
-                {loading ? (
-                    <p>Loading...</p>
-                ) : filtered.length === 0 ? (
-                    <p className="text-[#7f8c8d]">
-                        {searchTerm ? 'No matching reports.' : 'No saved reports yet. Generate and save one!'}
-                    </p>
-                ) : (
-                    <div className="space-y-4">
-                        {filtered.map((report) => (
-                            <div
-                                key={report.id}
-                                className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-[#3b82f6]"
-                            >
-                                <div className="flex flex-wrap justify-between items-start gap-2">
-                                    <div className="flex-1 min-w-0">
-                                        <p className="font-medium text-[#1a2b4c] truncate">
-                                            {report.question}
-                                        </p>
-                                        <div className="flex gap-3 text-sm text-[#7f8c8d] mt-1">
-                                            <span>{report.type}</span>
-                                            <span>•</span>
-                                            <span>{new Date(report.createdAt).toLocaleString()}</span>
+                    {loading ? (
+                        <p className="text-slate-500">Chargement...</p>
+                    ) : filtered.length === 0 ? (
+                        <p className="text-slate-500">
+                            {searchTerm ? 'Aucun rapport correspondant.' : 'Aucun rapport sauvegardé.'}
+                        </p>
+                    ) : (
+                        <div className="space-y-4">
+                            {filtered.map((report) => (
+                                <div key={report.id} className="bg-white p-5 rounded-xl shadow-md border-l-4 border-blue-500">
+                                    <div className="flex flex-wrap justify-between items-start gap-2">
+                                        <div className="flex-1 min-w-0">
+                                            <p className="font-medium text-slate-800 truncate">{report.question}</p>
+                                            <div className="flex gap-3 text-sm text-slate-500 mt-1">
+                                                <span>{report.type}</span>
+                                                <span>•</span>
+                                                <span>{new Date(report.createdAt).toLocaleString()}</span>
+                                            </div>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            <button
+                                                onClick={() => handleView(report.id)}
+                                                className="py-1.5 px-4 bg-slate-800 text-white rounded-lg text-sm hover:bg-slate-900 transition"
+                                            >
+                                                Voir
+                                            </button>
+                                            <a
+                                                href={`/api/reports/${report.id}`}
+                                                className="py-1.5 px-4 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition no-underline"
+                                                download
+                                            >
+                                                Télécharger
+                                            </a>
                                         </div>
                                     </div>
-                                    <div className="flex gap-2">
-                                        <button
-                                            onClick={() => handleView(report.id)}
-                                            className="py-1 px-3 bg-[#1a2b4c] text-white rounded-lg text-sm hover:bg-[#2c4a7c]"
-                                        >
-                                            View
-                                        </button>
-                                        <a
-                                            href={`/api/reports/${report.id}`}
-                                            className="py-1 px-3 bg-[#3b82f6] text-white rounded-lg text-sm hover:bg-[#2563eb] no-underline"
-                                        >
-                                            Download
-                                        </a>
-                                    </div>
                                 </div>
-                            </div>
-                        ))}
-                    </div>
-                )}
+                            ))}
+                        </div>
+                    )}
+                </div>
             </div>
-        </div>
+        </>
     );
 }

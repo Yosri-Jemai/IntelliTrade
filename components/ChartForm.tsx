@@ -1,7 +1,5 @@
-// app/components/ChartForm.tsx
 'use client';
 
-import React from 'react';
 import StatusMessage from './StatusMessage';
 
 interface ChartFormProps {
@@ -32,17 +30,15 @@ export default function ChartForm({
     if (!isActive) return null;
 
     return (
-        <div className="bg-white rounded-xl p-8 w-full max-w-[600px] shadow-[0_1px_4px_rgba(0,0,0,0.08)] border-l-4 border-l-[#3b82f6] mb-6">
-            <h2 className="text-base font-semibold text-[#1a2b4c] mb-1.5">
-                Generate Chart Analysis
-            </h2>
-            <p className="text-[13px] text-[#7f8c8d] mb-5">
-                Ask a question and get visual charts as a PDF
+        <div className="bg-white rounded-2xl p-8 w-full max-w-2xl mx-auto shadow-md border border-slate-200 mb-6">
+            <h2 className="text-lg font-semibold text-slate-900 mb-1.5">📊 Analyse graphique</h2>
+            <p className="text-sm text-slate-500 mb-5">
+                Posez une question pour générer des graphiques professionnels en PDF.
             </p>
 
             <textarea
-                className="w-full p-3 border border-[#e8ecf0] rounded-lg text-sm font-sans resize-y min-h-[80px] text-[#2c3e50] outline-none transition-colors duration-200 focus:border-[#3b82f6]"
-                placeholder="e.g. compare Tunisia imports for 2015 and 2016 per commodity"
+                className="w-full p-3 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 bg-white resize-y min-h-[80px] outline-none transition focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="Ex. : compare Tunisia imports for 2015 and 2016 per commodity"
                 value={question}
                 onChange={(e) => onQuestionChange(e.target.value)}
             />
@@ -51,7 +47,7 @@ export default function ChartForm({
                 {EXAMPLES.map((text) => (
                     <button
                         key={text}
-                        className="py-1.5 px-3 bg-[#f4f6f9] border border-[#e8ecf0] rounded-full text-xs text-[#5b6b82] cursor-pointer transition-all duration-200 hover:bg-[#eaf2ff] hover:border-[#3b82f6] hover:text-[#1a2b4c]"
+                        className="py-1.5 px-3 bg-slate-100 border border-slate-200 rounded-full text-xs text-slate-600 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition"
                         onClick={() => onExampleClick(text)}
                     >
                         {text}
@@ -60,11 +56,11 @@ export default function ChartForm({
             </div>
 
             <button
-                className="w-full py-3 bg-[#1a2b4c] text-white border-none rounded-lg text-[15px] font-medium cursor-pointer transition-colors duration-200 hover:bg-[#2c4a7c] disabled:bg-[#b0b8c1] disabled:cursor-not-allowed mt-3.5"
+                className="w-full py-3 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed mt-3.5"
                 onClick={onGenerate}
                 disabled={isLoading}
             >
-                Generate Charts
+                Générer les graphiques
             </button>
 
             <StatusMessage message={status.message} type={status.type} />
