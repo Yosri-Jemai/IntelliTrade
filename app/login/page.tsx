@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 
 export default function LoginPage() {
     const router = useRouter();
@@ -14,14 +15,12 @@ export default function LoginPage() {
         e.preventDefault();
         setError('');
         setLoading(true);
-
         try {
             const res = await fetch('/api/auth/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password }),
             });
-
             if (res.ok) {
                 router.push('/home');
             } else {
@@ -39,12 +38,22 @@ export default function LoginPage() {
         <div className="min-h-screen flex items-center justify-center bg-slate-100 px-4">
             <div className="bg-white p-10 rounded-2xl shadow-xl w-full max-w-md border border-slate-200">
                 <div className="text-center mb-8">
-                    <div className="text-5xl mb-2">📊</div>
+                    {/* Logo */}
+                    <div className="flex justify-center mb-4">
+                        <Image
+                            src="/oct-logo.png"
+                            alt="OCT Logo"
+                            width={80}
+                            height={80}
+                            className="object-contain"
+                        />
+                    </div>
                     <h1 className="text-3xl font-bold text-slate-900">Intelligence Commerciale</h1>
                     <p className="text-sm text-slate-500 mt-1">Office du Commerce de la Tunisie</p>
                 </div>
 
                 <form onSubmit={handleLogin} className="space-y-5">
+                    {/* form fields */}
                     <div>
                         <label className="block text-sm font-semibold text-slate-700 mb-1">Email</label>
                         <input

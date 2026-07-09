@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter, usePathname } from 'next/navigation';
+import Image from 'next/image';
 
 export default function Navbar() {
     const router = useRouter();
@@ -21,7 +22,19 @@ export default function Navbar() {
         <nav className="bg-white border-b border-slate-200 px-6 py-4 shadow-sm sticky top-0 z-50">
             <div className="max-w-6xl mx-auto flex items-center justify-between">
                 <div className="flex items-center gap-8">
-                    <span className="font-bold text-xl text-slate-900 tracking-tight">📊 Trade Intel</span>
+                    {/* Logo */}
+                    <div className="flex items-center gap-2">
+                        <Image
+                            src="/oct-logo.png"
+                            alt="OCT Logo"
+                            width={40}
+                            height={40}
+                            className="object-contain"
+                        />
+                        <span className="font-bold text-xl text-slate-900 tracking-tight">
+              Trade Intel
+            </span>
+                    </div>
                     <div className="hidden sm:flex gap-6">
                         {navItems.map((item) => (
                             <button
