@@ -86,7 +86,6 @@ export default function HistoryPage() {
             return;
         }
 
-        // Basic email validation
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(recipientEmail)) {
             setEmailError('Veuillez saisir une adresse email valide.');
@@ -97,11 +96,11 @@ export default function HistoryPage() {
         setEmailError('');
 
         try {
-            // 1. Fetch the PDF blob from your API
+            // 1. Fetch PDF blob
             const res = await fetch(`/api/reports/${selectedReport?.id}`);
             const blob = await res.blob();
 
-            // 2. Create FormData to send the file
+            // 2. Prepare FormData for n8n
             const formData = new FormData();
             formData.append('data', blob, selectedReport?.filename || 'report.pdf');
             formData.append('toEmail', recipientEmail);
@@ -115,7 +114,17 @@ export default function HistoryPage() {
             });
 
             if (n8nRes.ok) {
-                alert('✅ Email envoyé avec succès !');
+                // LOG THE EMAIL IN THE DATABASE
+                await fetch('/api/email/log', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        reportId: selectedReport?.id,
+                        recipient: recipientEmail,
+                    }),
+                });
+
+                alert('Email envoyé avec succès !');
                 closeEmailModal();
             } else {
                 const errorText = await n8nRes.text();

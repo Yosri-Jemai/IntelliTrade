@@ -24,7 +24,7 @@ export function proxy(request: NextRequest) {
     }
 
     // Protect these routes
-    const protectedPaths = ['/generate', '/history', '/api/reports'];
+    const protectedPaths = ['/generate', '/history', '/api/reports', '/admin'];
     const isProtected = protectedPaths.some(p => path.startsWith(p));
 
     if (isProtected && !userId) {

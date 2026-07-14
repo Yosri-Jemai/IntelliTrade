@@ -1,16 +1,35 @@
-import { prisma } from '../lib/prisma'; // adjust path if needed
+import { prisma } from '../lib/prisma';
 
 async function main() {
-    const user = await prisma.user.upsert({
+    // 1. Update or create the regular employee user
+    const employee = await prisma.user.upsert({
         where: { email: 'yosrii.jemaiii@gmail.com' },
-        update: {},
+        update: {
+            password: '123456',
+            role: 'employee', // ensure role is 'employee'
+        },
         create: {
             email: 'yosrii.jemaiii@gmail.com',
             password: '123456',
-            role: 'employe',
+            role: 'employee',
         },
     });
-    console.log('Default user created/updated:', user.email);
+    console.log('Employee user:', employee.email, 'role:', employee.role);
+
+    // 2. Update or create the admin user
+    const admin = await prisma.user.upsert({
+        where: { email: 'admin@oct.tn' },
+        update: {
+            password: 'admin123',
+            role: 'admin',
+        },
+        create: {
+            email: 'admin@oct.tn',
+            password: 'admin123',
+            role: 'admin',
+        },
+    });
+    console.log('Admin user:', admin.email, 'role:', admin.role);
 }
 
 main()

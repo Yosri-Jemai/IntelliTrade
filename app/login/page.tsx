@@ -15,14 +15,22 @@ export default function LoginPage() {
         e.preventDefault();
         setError('');
         setLoading(true);
+
         try {
             const res = await fetch('/api/auth/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password }),
             });
+
             if (res.ok) {
-                router.push('/home');
+                const data = await res.json();
+                // Redirect based on role
+                if (data.role === 'admin') {
+                    router.push('/admin');
+                } else {
+                    router.push('/home');
+                }
             } else {
                 const data = await res.json();
                 setError(data.error || 'Identifiants invalides');
