@@ -1,0 +1,248 @@
+'use client';
+
+import { useState, useEffect, useRef } from 'react';
+
+interface Message {
+    id: string;
+    role: 'user' | 'assistant';
+    content: string;
+    timestamp: Date;
+}
+
+interface StoredMessage {
+    id: string;
+    role: 'user' | 'assistant';
+    content: string;
+    timestamp: string;
+}
+
+export default function Chatbot() {
+    const [isOpen, setIsOpen] = useState(false);
+    const [messages, setMessages] = useState<Message[]>([]);
+    const [input, setInput] = useState('');
+    const [loading, setLoading] = useState(false);
+    const [sessionId, setSessionId] = useState<string | null>(null);
+    const messagesEndRef = useRef<HTMLDivElement>(null);
+
+    // Permanent welcome message (never stored in history)
+    const welcomeMessage: Message = {
+        id: 'welcome',
+        role: 'assistant',
+        content:
+            'Bonjour ! Je suis votre assistant commercial.\n\nJe peux vous aider à obtenir des données précises sur les importations, exportations, et autres statistiques commerciales de la Tunisie. Posez-moi vos questions en langage naturel, et je vous répondrai avec des chiffres clairs et structurés.',
+        timestamp: new Date(),
+    };
+
+    // 1. Initialize session ID only on the client side
+    useEffect(() => {
+        const stored = localStorage.getItem('chatSessionId');
+        let id: string;
+        if (stored) {
+            id = stored;
+        } else {
+            id = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15);
+            localStorage.setItem('chatSessionId', id);
+        }
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSessionId(id);
+    }, []);
+
+    // 2. Load message history once sessionId is set
+    useEffect(() => {
+        if (!sessionId) return;
+        const saved = localStorage.getItem(`chatHistory_${sessionId}`);
+        if (saved) {
+            try {
+                const parsed: StoredMessage[] = JSON.parse(saved);
+                const withDates = parsed.map((m) => ({
+                    ...m,
+                    timestamp: new Date(m.timestamp),
+                }));
+                // eslint-disable-next-line react-hooks/set-state-in-effect
+                setMessages(withDates);
+            } catch {
+                // ignore corrupted data
+            }
+        }
+    }, [sessionId]);
+
+    // 3. Save messages to localStorage whenever they change
+    useEffect(() => {
+        if (!sessionId) return;
+        // Do NOT save the welcome message – only user/assistant messages
+        const toSave = messages.filter((m) => m.id !== 'welcome');
+        localStorage.setItem(`chatHistory_${sessionId}`, JSON.stringify(toSave));
+    }, [messages, sessionId]);
+
+    // 4. Scroll to bottom on new messages
+    useEffect(() => {
+        if (messagesEndRef.current) {
+            messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+        }
+    }, [messages]);
+
+    const sendMessage = async () => {
+        if (!input.trim() || loading || !sessionId) return;
+
+        const userMessage: Message = {
+            id: Date.now().toString(),
+            role: 'user',
+            content: input.trim(),
+            timestamp: new Date(),
+        };
+        setMessages((prev) => [...prev, userMessage]);
+        setInput('');
+        setLoading(true);
+
+        try {
+            const res = await fetch(
+                'http://localhost:5678/webhook/87afd441-352e-4cac-a97a-120feb3a95e7/chat',
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chatInput: userMessage.content,
+                        sessionId: sessionId,
+                    }),
+                }
+            );
+
+            const text = await res.text();
+            console.log('Raw response:', text);
+
+            let data;
+            try {
+                data = JSON.parse(text);
+            } catch {
+                throw new Error('Invalid JSON response from server');
+            }
+
+            if (!res.ok) {
+                const errorMsg = data.message || data.error || `HTTP ${res.status}`;
+                throw new Error(errorMsg);
+            }
+
+            const botContent = data.answer || data.output || 'Désolé, je n’ai pas pu obtenir de réponse.';
+
+            const botMessage: Message = {
+                id: (Date.now() + 1).toString(),
+                role: 'assistant',
+                content: botContent,
+                timestamp: new Date(),
+            };
+            setMessages((prev) => [...prev, botMessage]);
+        } catch (error) {
+            console.error('Chat error:', error);
+            const errorMessage: Message = {
+                id: (Date.now() + 1).toString(),
+                role: 'assistant',
+                content: `${error instanceof Error ? error.message : 'Erreur de connexion au serveur.'}`,
+                timestamp: new Date(),
+            };
+            setMessages((prev) => [...prev, errorMessage]);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const clearHistory = () => {
+        setMessages([]);
+        if (sessionId) {
+            localStorage.removeItem(`chatHistory_${sessionId}`);
+        }
+    };
+
+    return (
+        <>
+            {/* Floating button */}
+            <button
+                onClick={() => setIsOpen(!isOpen)}
+                className="fixed bottom-6 right-6 bg-blue-600 text-white p-4 rounded-full shadow-lg hover:bg-blue-700 transition z-50"
+            >
+                💬
+            </button>
+
+            {/* Chat window */}
+            {isOpen && (
+                <div className="fixed bottom-24 right-6 w-96 h-[500px] bg-white rounded-2xl shadow-xl border border-slate-200 flex flex-col z-50">
+                    {/* Header */}
+                    <div className="flex items-center justify-between p-3 border-b border-slate-200 bg-slate-50 rounded-t-2xl">
+                        <span className="font-semibold text-slate-800">Assistant OCT</span>
+                        <div className="flex items-center gap-2">
+                            <button
+                                onClick={clearHistory}
+                                className="text-xs text-slate-400 hover:text-slate-600 transition"
+                                title="Effacer l'historique"
+                            >
+                                🗑️
+                            </button>
+                            <button
+                                onClick={() => setIsOpen(false)}
+                                className="text-slate-400 hover:text-slate-600 transition"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Messages */}
+                    <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                        {/* Permanent welcome message */}
+                        <div className="p-2 rounded-lg max-w-[80%] bg-slate-100">
+                            <div className="text-sm text-slate-800 whitespace-pre-wrap">
+                                {welcomeMessage.content}
+                            </div>
+                            <div className="text-[10px] text-slate-400 mt-1 text-right">
+                                {new Date(welcomeMessage.timestamp).toLocaleTimeString()}
+                            </div>
+                        </div>
+
+                        {/* Conversation messages */}
+                        {messages.map((msg) => (
+                            <div
+                                key={msg.id}
+                                className={`p-2 rounded-lg max-w-[80%] ${
+                                    msg.role === 'user'
+                                        ? 'bg-blue-100 ml-auto'
+                                        : 'bg-slate-100'
+                                }`}
+                            >
+                                <div className="text-sm text-slate-800 whitespace-pre-wrap">
+                                    {msg.content}
+                                </div>
+                                <div className="text-[10px] text-slate-400 mt-1 text-right">
+                                    {new Date(msg.timestamp).toLocaleTimeString()}
+                                </div>
+                            </div>
+                        ))}
+                        {loading && (
+                            <div className="bg-slate-100 p-2 rounded-lg max-w-[80%]">
+                                <span className="text-sm text-slate-500">…</span>
+                            </div>
+                        )}
+                        <div ref={messagesEndRef} />
+                    </div>
+
+                    {/* Input */}
+                    <div className="p-3 border-t border-slate-200 flex gap-2">
+                        <input
+                            value={input}
+                            onChange={(e) => setInput(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                            placeholder="Écrivez votre question..."
+                            className="flex-1 p-2 border border-slate-300 rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                            disabled={loading}
+                        />
+                        <button
+                            onClick={sendMessage}
+                            disabled={loading}
+                            className="p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition disabled:opacity-50"
+                        >
+                            Envoyer
+                        </button>
+                    </div>
+                </div>
+            )}
+        </>
+    );
+}
