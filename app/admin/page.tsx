@@ -2,10 +2,38 @@
 
 import { useEffect, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
+import { useTranslate } from '@/lib/hooks/useTranslate';
+import { useLocale } from '@/lib/hooks/useLocale';
+
+// Define the stats data structure
+interface StatsData {
+    totalUsers: number;
+    totalReports: number;
+    totalEmails: number;
+    activeUsers: number;
+    reportsByDay: { date: string; count: number }[];
+    reportsByType: { type: string; count: number }[];
+}
 
 export default function AdminDashboard() {
-    const [stats, setStats] = useState<any>(null);
+    const locale = useLocale();
+    const skipTranslation = locale === 'fr';
+
+    const [stats, setStats] = useState<StatsData | null>(null);
     const [loading, setLoading] = useState(true);
+
+    // Translate static texts
+    const { translated: title, loading: titleLoading } = useTranslate('Tableau de bord', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: usersLabel, loading: usersLoading } = useTranslate('Utilisateurs', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: reportsLabel, loading: reportsLoading } = useTranslate('Rapports générés', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: emailsLabel, loading: emailsLoading } = useTranslate('Emails envoyés', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: activeLabel, loading: activeLoading } = useTranslate('Actifs (7j)', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: reportsPerDay, loading: reportsPerDayLoading } = useTranslate('Rapports par jour (30 derniers jours)', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: noReports, loading: noReportsLoading } = useTranslate('Aucun rapport généré ces 30 derniers jours.', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: reportsByTypeLabel, loading: reportsByTypeLoading } = useTranslate('Répartition par type', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: noReportsType, loading: noReportsTypeLoading } = useTranslate('Aucun rapport généré.', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: loadingText, loading: loadingTextLoading } = useTranslate('Chargement des statistiques...', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: noData, loading: noDataLoading } = useTranslate('Aucune donnée disponible.', { sourceLang: 'fr', skip: skipTranslation });
 
     useEffect(() => {
         const fetchStats = async () => {
@@ -22,58 +50,53 @@ export default function AdminDashboard() {
         fetchStats();
     }, []);
 
-    if (loading) return <div className="text-center py-10 text-slate-500">Chargement des statistiques...</div>;
-    if (!stats) return <div className="text-center py-10 text-slate-500">Aucune donnée disponible.</div>;
+    if (loading) return <div className="text-center py-10 text-slate-500">{loadingTextLoading ? '...' : loadingText}</div>;
+    if (!stats) return <div className="text-center py-10 text-slate-500">{noDataLoading ? '...' : noData}</div>;
 
     const COLORS = ['#3b82f6', '#8b5cf6', '#10b981'];
-
-    // Ensure data arrays exist, even if empty
     const reportsByDay = stats.reportsByDay || [];
     const reportsByType = stats.reportsByType || [];
 
     return (
         <div>
-            <h1 className="text-2xl font-bold text-slate-900 mb-6">📊 Tableau de bord</h1>
+            <h1 className="text-2xl font-bold text-slate-900 mb-6">{titleLoading ? '...' : title}</h1>
 
-            {/* Stat cards with icons */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
                 <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex items-center gap-4">
                     <div className="text-3xl">👥</div>
                     <div>
-                        <div className="text-sm text-slate-500">Utilisateurs</div>
+                        <div className="text-sm text-slate-500">{usersLoading ? '...' : usersLabel}</div>
                         <div className="text-2xl font-bold text-slate-900">{stats.totalUsers || 0}</div>
                     </div>
                 </div>
                 <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex items-center gap-4">
                     <div className="text-3xl">📄</div>
                     <div>
-                        <div className="text-sm text-slate-500">Rapports générés</div>
+                        <div className="text-sm text-slate-500">{reportsLoading ? '...' : reportsLabel}</div>
                         <div className="text-2xl font-bold text-slate-900">{stats.totalReports || 0}</div>
                     </div>
                 </div>
                 <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex items-center gap-4">
                     <div className="text-3xl">✉️</div>
                     <div>
-                        <div className="text-sm text-slate-500">Emails envoyés</div>
+                        <div className="text-sm text-slate-500">{emailsLoading ? '...' : emailsLabel}</div>
                         <div className="text-2xl font-bold text-slate-900">{stats.totalEmails || 0}</div>
                     </div>
                 </div>
                 <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex items-center gap-4">
                     <div className="text-3xl">📈</div>
                     <div>
-                        <div className="text-sm text-slate-500">Actifs (7j)</div>
+                        <div className="text-sm text-slate-500">{activeLoading ? '...' : activeLabel}</div>
                         <div className="text-2xl font-bold text-slate-900">{stats.activeUsers || 0}</div>
                     </div>
                 </div>
             </div>
 
-            {/* Charts */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                {/* Reports per day */}
                 <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-                    <h2 className="text-lg font-semibold text-slate-900 mb-4">📈 Rapports par jour (30 derniers jours)</h2>
+                    <h2 className="text-lg font-semibold text-slate-900 mb-4">{reportsPerDayLoading ? '...' : reportsPerDay}</h2>
                     {reportsByDay.length === 0 ? (
-                        <p className="text-slate-500 text-sm">Aucun rapport généré ces 30 derniers jours.</p>
+                        <p className="text-slate-500 text-sm">{noReportsLoading ? '...' : noReports}</p>
                     ) : (
                         <ResponsiveContainer width="100%" height={250}>
                             <BarChart data={reportsByDay}>
@@ -87,11 +110,10 @@ export default function AdminDashboard() {
                     )}
                 </div>
 
-                {/* Reports by type */}
                 <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-                    <h2 className="text-lg font-semibold text-slate-900 mb-4">🧩 Répartition par type</h2>
+                    <h2 className="text-lg font-semibold text-slate-900 mb-4">{reportsByTypeLoading ? '...' : reportsByTypeLabel}</h2>
                     {reportsByType.length === 0 ? (
-                        <p className="text-slate-500 text-sm">Aucun rapport généré.</p>
+                        <p className="text-slate-500 text-sm">{noReportsTypeLoading ? '...' : noReportsType}</p>
                     ) : (
                         <ResponsiveContainer width="100%" height={250}>
                             <PieChart>
@@ -104,8 +126,8 @@ export default function AdminDashboard() {
                                     outerRadius={80}
                                     label
                                 >
-                                    {reportsByType.map((entry: any, index: number) => (
-                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                    {reportsByType.map((entry) => (
+                                        <Cell key={`cell-${entry.type}`} fill={COLORS[reportsByType.indexOf(entry) % COLORS.length]} />
                                     ))}
                                 </Pie>
                                 <Tooltip />

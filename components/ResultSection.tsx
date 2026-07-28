@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslate } from '@/lib/hooks/useTranslate';
+import { useLocale } from '@/lib/hooks/useLocale';
 
 interface ResultSectionProps {
     visible: boolean;
@@ -12,12 +14,47 @@ interface ResultSectionProps {
 }
 
 export default function ResultSection({ visible, title, pdfUrl, question, type }: ResultSectionProps) {
+    const locale = useLocale();
+    const skipTranslation = locale === 'fr';
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const downloadLinkRef = useRef<HTMLAnchorElement>(null);
     const router = useRouter();
     const [isFavorite, setIsFavorite] = useState(false);
     const [isSaved, setIsSaved] = useState(false);
     const [saveMessage, setSaveMessage] = useState('');
+
+    const { translated: downloadLabel, loading: downloadLoading } = useTranslate('Download', {
+        sourceLang: 'en',
+        skip: skipTranslation,
+    });
+    const { translated: saveLabel, loading: saveLoading } = useTranslate('Save to history', {
+        sourceLang: 'en',
+        skip: skipTranslation,
+    });
+    const { translated: viewHistoryLabel, loading: viewHistoryLoading } = useTranslate('View all saved reports', {
+        sourceLang: 'en',
+        skip: skipTranslation,
+    });
+    const { translated: savedMsg, loading: savedMsgLoading } = useTranslate('✅ Saved to history', {
+        sourceLang: 'en',
+        skip: skipTranslation,
+    });
+    const { translated: saveFailedMsg, loading: saveFailedLoading } = useTranslate('❌ Save failed', {
+        sourceLang: 'en',
+        skip: skipTranslation,
+    });
+    const { translated: errorSaving, loading: errorSavingLoading } = useTranslate('❌ Error saving', {
+        sourceLang: 'en',
+        skip: skipTranslation,
+    });
+    const { translated: addFavorite, loading: addFavoriteLoading } = useTranslate('Add to favorites', {
+        sourceLang: 'en',
+        skip: skipTranslation,
+    });
+    const { translated: removeFavorite, loading: removeFavoriteLoading } = useTranslate('Remove from favorites', {
+        sourceLang: 'en',
+        skip: skipTranslation,
+    });
 
     useEffect(() => {
         if (visible && pdfUrl) {
@@ -51,18 +88,18 @@ export default function ResultSection({ visible, title, pdfUrl, question, type }
                 });
                 if (res.ok) {
                     setIsSaved(true);
-                    setSaveMessage('✅ Saved to history');
+                    setSaveMessage(savedMsgLoading ? '✅ Saved to history' : savedMsg);
                     setTimeout(() => {
                         setIsSaved(false);
                         setSaveMessage('');
                     }, 3000);
                 } else {
-                    setSaveMessage('❌ Save failed');
+                    setSaveMessage(saveFailedLoading ? '❌ Save failed' : saveFailedMsg);
                 }
             };
             reader.readAsDataURL(blob);
         } catch {
-            setSaveMessage('❌ Error saving');
+            setSaveMessage(errorSavingLoading ? '❌ Error saving' : errorSaving);
         }
     };
 
@@ -80,7 +117,7 @@ export default function ResultSection({ visible, title, pdfUrl, question, type }
                         href="#"
                         download="report.pdf"
                     >
-                        ⬇ Download
+                        ⬇ {downloadLoading ? '...' : downloadLabel}
                     </a>
 
                     <button
@@ -90,7 +127,7 @@ export default function ResultSection({ visible, title, pdfUrl, question, type }
                                 ? 'bg-yellow-50 border-yellow-300 text-yellow-600'
                                 : 'bg-white border-[#e8ecf0] text-[#7f8c8d] hover:bg-[#f4f6f9] hover:text-[#1a2b4c]'
                         }`}
-                        title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                        title={isFavorite ? (removeFavoriteLoading ? 'Remove from favorites' : removeFavorite) : (addFavoriteLoading ? 'Add to favorites' : addFavorite)}
                     >
                         {isFavorite ? '⭐' : '☆'}
                     </button>
@@ -102,7 +139,7 @@ export default function ResultSection({ visible, title, pdfUrl, question, type }
                                 ? 'bg-green-50 border-green-300 text-green-600'
                                 : 'bg-white border-[#e8ecf0] text-[#7f8c8d] hover:bg-[#f4f6f9] hover:text-[#1a2b4c]'
                         }`}
-                        title="Save this report to your history"
+                        title={saveLoading ? 'Save to history' : saveLabel}
                     >
                         {isSaved ? '✅' : '💾'}
                     </button>
@@ -110,7 +147,7 @@ export default function ResultSection({ visible, title, pdfUrl, question, type }
                     <button
                         onClick={() => router.push('/history')}
                         className="p-2 rounded-lg border border-[#e8ecf0] bg-white text-[#7f8c8d] hover:bg-[#f4f6f9] hover:text-[#1a2b4c] transition-all text-sm"
-                        title="View all saved reports"
+                        title={viewHistoryLoading ? 'View all saved reports' : viewHistoryLabel}
                     >
                         📁
                     </button>

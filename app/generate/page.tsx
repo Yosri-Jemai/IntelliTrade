@@ -8,9 +8,13 @@ import Tabs from '@/components/Tabs';
 import ReportForm from '@/components/ReportForm';
 import ChartForm from '@/components/ChartForm';
 import ResultSection from '@/components/ResultSection';
+import { useTranslate } from '@/lib/hooks/useTranslate';
+import { useLocale } from '@/lib/hooks/useLocale';
 
 export default function GeneratorPage() {
     const router = useRouter();
+    const locale = useLocale();
+    const skipTranslation = locale === 'fr';
 
     // ----- Tab state -----
     const [activeTab, setActiveTab] = useState<'report' | 'chart'>('report');
@@ -70,17 +74,25 @@ export default function GeneratorPage() {
         }
     };
 
+    // Translate dynamic messages
+    const { translated: emptyQuestion, loading: emptyQuestionLoading } = useTranslate('Veuillez saisir une question.', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: sendingRequest, loading: sendingRequestLoading } = useTranslate('Envoi de la requête à n8n... (cela peut prendre 1 à 3 minutes)', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: serverError, loading: serverErrorLoading } = useTranslate('Erreur serveur', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: responseTooSmall, loading: responseTooSmallLoading } = useTranslate('Réponse trop petite – le workflow a peut-être échoué', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: unknownError, loading: unknownErrorLoading } = useTranslate('Erreur inconnue', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: checkN8n, loading: checkN8nLoading } = useTranslate('Vérifiez que n8n est en cours d\'exécution.', { sourceLang: 'fr', skip: skipTranslation });
+
     // ----- Generate function -----
     const generate = async (type: 'report' | 'chart', url: string) => {
         const question = type === 'report' ? reportQuestion : chartQuestion;
         if (!question.trim()) {
-            setStatus(type, 'Veuillez saisir une question.', 'error');
+            setStatus(type, emptyQuestionLoading ? 'Veuillez saisir une question.' : emptyQuestion, 'error');
             return;
         }
 
         const setLoading = type === 'report' ? setIsReportLoading : setIsChartLoading;
         setLoading(true);
-        setStatus(type, 'Envoi de la requête à n8n... (cela peut prendre 1 à 3 minutes)', 'loading');
+        setStatus(type, sendingRequestLoading ? 'Envoi de la requête...' : sendingRequest, 'loading');
 
         try {
             const res = await fetch(url, {
@@ -89,9 +101,9 @@ export default function GeneratorPage() {
                 body: JSON.stringify({ question }),
             });
 
-            if (!res.ok) throw new Error(`Erreur serveur ${res.status}`);
+            if (!res.ok) throw new Error(`${serverErrorLoading ? 'Erreur serveur' : serverError} ${res.status}`);
             const blob = await res.blob();
-            if (blob.size < 100) throw new Error('Réponse trop petite – le workflow a peut‑être échoué');
+            if (blob.size < 100) throw new Error(responseTooSmallLoading ? 'Réponse trop petite' : responseTooSmall);
 
             const objectUrl = URL.createObjectURL(blob);
             const title = type === 'report' ? 'Rapport texte' : 'Analyse graphique';
@@ -104,8 +116,8 @@ export default function GeneratorPage() {
 
             clearStatus(type);
         } catch (err) {
-            const errorMsg = err instanceof Error ? err.message : 'Erreur inconnue';
-            setStatus(type, `Erreur : ${errorMsg}. Vérifiez que n8n est en cours d’exécution.`, 'error');
+            const errorMsg = err instanceof Error ? err.message : (unknownErrorLoading ? 'Erreur inconnue' : unknownError);
+            setStatus(type, `Erreur : ${errorMsg}. ${checkN8nLoading ? 'Vérifiez que n8n est en cours d\'exécution.' : checkN8n}`, 'error');
         } finally {
             setLoading(false);
         }

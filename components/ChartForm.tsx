@@ -1,5 +1,7 @@
 'use client';
 
+import { useTranslate } from '@/lib/hooks/useTranslate';
+import { useLocale } from '@/lib/hooks/useLocale';
 import StatusMessage from './StatusMessage';
 
 interface ChartFormProps {
@@ -27,18 +29,38 @@ export default function ChartForm({
                                       isLoading,
                                       status,
                                   }: ChartFormProps) {
+    const locale = useLocale();
+    const skipTranslation = locale === 'fr';
+
+    const { translated: title, loading: titleLoading } = useTranslate('Analyse graphique', {
+        sourceLang: 'fr',
+        skip: skipTranslation,
+    });
+    const { translated: description, loading: descLoading } = useTranslate(
+        'Posez une question pour générer des graphiques professionnels en PDF.',
+        { sourceLang: 'fr', skip: skipTranslation }
+    );
+    const { translated: placeholder, loading: placeholderLoading } = useTranslate(
+        'Ex. : compare Tunisia imports for 2015 and 2016 per commodity',
+        { sourceLang: 'fr', skip: skipTranslation }
+    );
+    const { translated: buttonText, loading: buttonLoading } = useTranslate(
+        'Générer les graphiques',
+        { sourceLang: 'fr', skip: skipTranslation }
+    );
+
     if (!isActive) return null;
 
     return (
         <div className="bg-white rounded-2xl p-8 w-full max-w-2xl mx-auto shadow-md border border-slate-200 mb-6">
-            <h2 className="text-lg font-semibold text-slate-900 mb-1.5">📊 Analyse graphique</h2>
-            <p className="text-sm text-slate-500 mb-5">
-                Posez une question pour générer des graphiques professionnels en PDF.
-            </p>
+            <h2 className="text-lg font-semibold text-slate-900 mb-1.5">
+                📊 {titleLoading ? '...' : title}
+            </h2>
+            <p className="text-sm text-slate-500 mb-5">{descLoading ? '...' : description}</p>
 
             <textarea
                 className="w-full p-3 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 bg-white resize-y min-h-[80px] outline-none transition focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="Ex. : compare Tunisia imports for 2015 and 2016 per commodity"
+                placeholder={placeholderLoading ? '...' : placeholder}
                 value={question}
                 onChange={(e) => onQuestionChange(e.target.value)}
             />
@@ -60,7 +82,7 @@ export default function ChartForm({
                 onClick={onGenerate}
                 disabled={isLoading}
             >
-                Générer les graphiques
+                {buttonLoading ? '...' : buttonText}
             </button>
 
             <StatusMessage message={status.message} type={status.type} />

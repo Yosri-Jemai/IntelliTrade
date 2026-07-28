@@ -5,7 +5,6 @@ export function proxy(request: NextRequest) {
     const userId = request.cookies.get('userId')?.value;
     const path = request.nextUrl.pathname;
 
-    // Special handling for root
     if (path === '/') {
         if (userId) {
             return NextResponse.redirect(new URL('/home', request.url));
@@ -14,16 +13,13 @@ export function proxy(request: NextRequest) {
         }
     }
 
-    // Allow login page always
     if (path === '/login') {
         if (userId) {
-            // If already logged in, redirect to home
             return NextResponse.redirect(new URL('/home', request.url));
         }
         return NextResponse.next();
     }
 
-    // Protect these routes
     const protectedPaths = ['/generate', '/history', '/api/reports', '/admin'];
     const isProtected = protectedPaths.some(p => path.startsWith(p));
 

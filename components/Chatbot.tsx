@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useTranslate } from '@/lib/hooks/useTranslate';
+import { useLocale } from '@/lib/hooks/useLocale';
 
 interface Message {
     id: string;
@@ -17,6 +19,9 @@ interface StoredMessage {
 }
 
 export default function Chatbot() {
+    const locale = useLocale();
+    const skipTranslation = locale === 'fr';
+
     const [isOpen, setIsOpen] = useState(false);
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState('');
@@ -24,14 +29,43 @@ export default function Chatbot() {
     const [sessionId, setSessionId] = useState<string | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
-    // Permanent welcome message (never stored in history)
-    const welcomeMessage: Message = {
-        id: 'welcome',
-        role: 'assistant',
-        content:
-            'Bonjour ! Je suis votre assistant commercial.\n\nJe peux vous aider à obtenir des données précises sur les importations, exportations, et autres statistiques commerciales de la Tunisie. Posez-moi vos questions en langage naturel, et je vous répondrai avec des chiffres clairs et structurés.',
-        timestamp: new Date(),
-    };
+    // STT states
+    const [isRecording, setIsRecording] = useState(false);
+    const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
+    const [audioChunks, setAudioChunks] = useState<Blob[]>([]);
+    const [isProcessingSTT, setIsProcessingSTT] = useState(false);
+
+    // Permanent welcome message
+    const welcomeText = "Bonjour ! Je suis votre assistant commercial.\n\nJe peux vous aider à obtenir des données précises sur les importations, exportations, et autres statistiques commerciales de la Tunisie. Posez-moi vos questions en langage naturel, et je vous répondrai avec des chiffres clairs et structurés.";
+    const { translated: translatedWelcome, loading: welcomeLoading } = useTranslate(welcomeText, {
+        sourceLang: 'fr',
+        skip: skipTranslation,
+    });
+
+    const { translated: placeholder, loading: placeholderLoading } = useTranslate('Écrivez votre question...', {
+        sourceLang: 'fr',
+        skip: skipTranslation,
+    });
+    const { translated: sendLabel, loading: sendLoading } = useTranslate('Envoyer', {
+        sourceLang: 'fr',
+        skip: skipTranslation,
+    });
+    const { translated: assistantTitle, loading: titleLoading } = useTranslate('Assistant OCT', {
+        sourceLang: 'fr',
+        skip: skipTranslation,
+    });
+    const { translated: clearHistoryLabel, loading: clearLoading } = useTranslate('Effacer l\'historique', {
+        sourceLang: 'fr',
+        skip: skipTranslation,
+    });
+    const { translated: micTooltipStart, loading: micStartLoading } = useTranslate('Démarrer la dictée vocale', {
+        sourceLang: 'fr',
+        skip: skipTranslation,
+    });
+    const { translated: micTooltipStop, loading: micStopLoading } = useTranslate('Arrêter l\'enregistrement', {
+        sourceLang: 'fr',
+        skip: skipTranslation,
+    });
 
     // 1. Initialize session ID only on the client side
     useEffect(() => {
@@ -69,7 +103,6 @@ export default function Chatbot() {
     // 3. Save messages to localStorage whenever they change
     useEffect(() => {
         if (!sessionId) return;
-        // Do NOT save the welcome message – only user/assistant messages
         const toSave = messages.filter((m) => m.id !== 'welcome');
         localStorage.setItem(`chatHistory_${sessionId}`, JSON.stringify(toSave));
     }, [messages, sessionId]);
@@ -81,6 +114,61 @@ export default function Chatbot() {
         }
     }, [messages]);
 
+    // ----- STT functions -----
+    const startRecording = async () => {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const recorder = new MediaRecorder(stream);
+            setMediaRecorder(recorder);
+            setAudioChunks([]);
+
+            recorder.ondataavailable = (event) => {
+                if (event.data.size > 0) {
+                    setAudioChunks((prev) => [...prev, event.data]);
+                }
+            };
+
+            recorder.onstop = async () => {
+                const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                setIsProcessingSTT(true);
+                const formData = new FormData();
+                formData.append('audio', audioBlob, 'recording.webm');
+
+                try {
+                    const res = await fetch('http://localhost:8000/stt', {
+                        method: 'POST',
+                        body: formData,
+                    });
+                    const data = await res.json();
+                    if (data.text) {
+                        setInput(data.text);
+                    } else {
+                        console.error('STT error:', data.error);
+                    }
+                } catch (err) {
+                    console.error('STT fetch error:', err);
+                } finally {
+                    setIsProcessingSTT(false);
+                    setAudioChunks([]);
+                    stream.getTracks().forEach(track => track.stop());
+                }
+            };
+
+            recorder.start();
+            setIsRecording(true);
+        } catch (err) {
+            console.error('Microphone access denied:', err);
+        }
+    };
+
+    const stopRecording = () => {
+        if (mediaRecorder && isRecording) {
+            mediaRecorder.stop();
+            setIsRecording(false);
+        }
+    };
+
+    // ----- Send message -----
     const sendMessage = async () => {
         if (!input.trim() || loading || !sessionId) return;
 
@@ -167,12 +255,14 @@ export default function Chatbot() {
                 <div className="fixed bottom-24 right-6 w-96 h-[500px] bg-white rounded-2xl shadow-xl border border-slate-200 flex flex-col z-50">
                     {/* Header */}
                     <div className="flex items-center justify-between p-3 border-b border-slate-200 bg-slate-50 rounded-t-2xl">
-                        <span className="font-semibold text-slate-800">Assistant OCT</span>
+            <span className="font-semibold text-slate-800">
+              {titleLoading ? '...' : assistantTitle}
+            </span>
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={clearHistory}
                                 className="text-xs text-slate-400 hover:text-slate-600 transition"
-                                title="Effacer l'historique"
+                                title={clearLoading ? 'Effacer l\'historique' : clearHistoryLabel}
                             >
                                 🗑️
                             </button>
@@ -190,10 +280,10 @@ export default function Chatbot() {
                         {/* Permanent welcome message */}
                         <div className="p-2 rounded-lg max-w-[80%] bg-slate-100">
                             <div className="text-sm text-slate-800 whitespace-pre-wrap">
-                                {welcomeMessage.content}
+                                {welcomeLoading ? '...' : translatedWelcome}
                             </div>
                             <div className="text-[10px] text-slate-400 mt-1 text-right">
-                                {new Date(welcomeMessage.timestamp).toLocaleTimeString()}
+                                {new Date().toLocaleTimeString()}
                             </div>
                         </div>
 
@@ -223,22 +313,32 @@ export default function Chatbot() {
                         <div ref={messagesEndRef} />
                     </div>
 
-                    {/* Input */}
+                    {/* Input area with microphone */}
                     <div className="p-3 border-t border-slate-200 flex gap-2">
                         <input
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
-                            placeholder="Écrivez votre question..."
+                            placeholder={placeholderLoading ? 'Écrivez votre question...' : placeholder}
                             className="flex-1 p-2 border border-slate-300 rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                            disabled={loading}
+                            disabled={loading || isProcessingSTT}
                         />
                         <button
+                            onClick={isRecording ? stopRecording : startRecording}
+                            disabled={loading || isProcessingSTT}
+                            className={`p-2 rounded-lg transition ${
+                                isRecording ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'
+                            } text-white disabled:opacity-50`}
+                            title={isRecording ? (micStopLoading ? 'Arrêter l\'enregistrement' : micTooltipStop) : (micStartLoading ? 'Démarrer la dictée vocale' : micTooltipStart)}
+                        >
+                            {isRecording ? '⏹' : '🎤'}
+                        </button>
+                        <button
                             onClick={sendMessage}
-                            disabled={loading}
+                            disabled={loading || isProcessingSTT}
                             className="p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition disabled:opacity-50"
                         >
-                            Envoyer
+                            {sendLoading ? '...' : sendLabel}
                         </button>
                     </div>
                 </div>

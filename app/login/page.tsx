@@ -3,13 +3,30 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import { useTranslate } from '@/lib/hooks/useTranslate';
+import { useLocale } from '@/lib/hooks/useLocale';
 
 export default function LoginPage() {
     const router = useRouter();
+    const locale = useLocale();
+    const skipTranslation = locale === 'fr';
+
     const [email, setEmail] = useState('yosrii.jemaiii@gmail.com');
     const [password, setPassword] = useState('123456');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+
+    // Translate UI texts
+    const { translated: title, loading: titleLoading } = useTranslate('Intelligence Commerciale', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: subtitle, loading: subtitleLoading } = useTranslate('Office du Commerce de la Tunisie', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: emailLabel, loading: emailLabelLoading } = useTranslate('Email', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: passwordLabel, loading: passwordLabelLoading } = useTranslate('Mot de passe', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: emailPlaceholder, loading: emailPlaceholderLoading } = useTranslate('exemple@domaine.tn', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: passwordPlaceholder, loading: passwordPlaceholderLoading } = useTranslate('••••••••', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: loginButton, loading: loginButtonLoading } = useTranslate('Se connecter', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: loggingIn, loading: loggingInLoading } = useTranslate('Connexion...', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: invalidCredentials, loading: invalidCredentialsLoading } = useTranslate('Identifiants invalides', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: networkError, loading: networkErrorLoading } = useTranslate('Erreur réseau, veuillez réessayer', { sourceLang: 'fr', skip: skipTranslation });
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -25,7 +42,6 @@ export default function LoginPage() {
 
             if (res.ok) {
                 const data = await res.json();
-                // Redirect based on role
                 if (data.role === 'admin') {
                     router.push('/admin');
                 } else {
@@ -33,10 +49,10 @@ export default function LoginPage() {
                 }
             } else {
                 const data = await res.json();
-                setError(data.error || 'Identifiants invalides');
+                setError(data.error || (invalidCredentialsLoading ? 'Identifiants invalides' : invalidCredentials));
             }
         } catch {
-            setError('Erreur réseau, veuillez réessayer');
+            setError(networkErrorLoading ? 'Erreur réseau, veuillez réessayer' : networkError);
         } finally {
             setLoading(false);
         }
@@ -46,7 +62,6 @@ export default function LoginPage() {
         <div className="min-h-screen flex items-center justify-center bg-slate-100 px-4">
             <div className="bg-white p-10 rounded-2xl shadow-xl w-full max-w-md border border-slate-200">
                 <div className="text-center mb-8">
-                    {/* Logo */}
                     <div className="flex justify-center mb-4">
                         <Image
                             src="/oct-logo.png"
@@ -56,31 +71,38 @@ export default function LoginPage() {
                             className="object-contain"
                         />
                     </div>
-                    <h1 className="text-3xl font-bold text-slate-900">Intelligence Commerciale</h1>
-                    <p className="text-sm text-slate-500 mt-1">Office du Commerce de la Tunisie</p>
+                    <h1 className="text-3xl font-bold text-slate-900">
+                        {titleLoading ? '...' : title}
+                    </h1>
+                    <p className="text-sm text-slate-500 mt-1">
+                        {subtitleLoading ? '...' : subtitle}
+                    </p>
                 </div>
 
                 <form onSubmit={handleLogin} className="space-y-5">
-                    {/* form fields */}
                     <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-1">Email</label>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1">
+                            {emailLabelLoading ? 'Email' : emailLabel}
+                        </label>
                         <input
                             type="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             className="w-full px-4 py-3 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
-                            placeholder="exemple@domaine.tn"
+                            placeholder={emailPlaceholderLoading ? 'exemple@domaine.tn' : emailPlaceholder}
                             required
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-1">Mot de passe</label>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1">
+                            {passwordLabelLoading ? 'Mot de passe' : passwordLabel}
+                        </label>
                         <input
                             type="password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             className="w-full px-4 py-3 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
-                            placeholder="••••••••"
+                            placeholder={passwordPlaceholderLoading ? '••••••••' : passwordPlaceholder}
                             required
                         />
                     </div>
@@ -90,7 +112,9 @@ export default function LoginPage() {
                         disabled={loading}
                         className="w-full py-3 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition disabled:opacity-60 disabled:cursor-not-allowed shadow-sm"
                     >
-                        {loading ? 'Connexion...' : 'Se connecter'}
+                        {loading
+                            ? (loggingInLoading ? 'Connexion...' : loggingIn)
+                            : (loginButtonLoading ? 'Se connecter' : loginButton)}
                     </button>
                 </form>
             </div>
