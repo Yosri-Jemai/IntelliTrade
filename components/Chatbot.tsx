@@ -18,6 +18,50 @@ interface StoredMessage {
     timestamp: string;
 }
 
+// Helper: convert Float32Array PCM to WAV Blob
+function float32ArrayToWav(audioData: Float32Array[], sampleRate: number = 16000): Blob {
+    const numChannels = 1;
+    const bitsPerSample = 16;
+    const samples = audioData.reduce<number[]>((acc, arr) => {
+        acc.push(...arr);
+        return acc;
+    }, []);
+
+    const dataLength = samples.length * 2; // 16-bit
+    const buffer = new ArrayBuffer(44 + dataLength);
+    const view = new DataView(buffer);
+
+    writeString(view, 0, 'RIFF');
+    view.setUint32(4, 36 + dataLength, true);
+    writeString(view, 8, 'WAVE');
+    writeString(view, 12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * numChannels * 2, true);
+    view.setUint16(32, numChannels * 2, true);
+    view.setUint16(34, bitsPerSample, true);
+    writeString(view, 36, 'data');
+    view.setUint32(40, dataLength, true);
+
+    let offset = 44;
+    for (let i = 0; i < samples.length; i++) {
+        let s = Math.max(-1, Math.min(1, samples[i]));
+        s = s < 0 ? s * 0x8000 : s * 0x7FFF;
+        view.setInt16(offset, s, true);
+        offset += 2;
+    }
+
+    return new Blob([buffer], { type: 'audio/wav' });
+}
+
+function writeString(view: DataView, offset: number, string: string) {
+    for (let i = 0; i < string.length; i++) {
+        view.setUint8(offset + i, string.charCodeAt(i));
+    }
+}
+
 export default function Chatbot() {
     const locale = useLocale();
     const skipTranslation = locale === 'fr';
@@ -29,11 +73,14 @@ export default function Chatbot() {
     const [sessionId, setSessionId] = useState<string | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
-    // STT states
+    // STT states – using Web Audio API
     const [isRecording, setIsRecording] = useState(false);
-    const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
-    const [audioChunks, setAudioChunks] = useState<Blob[]>([]);
     const [isProcessingSTT, setIsProcessingSTT] = useState(false);
+    const [audioData, setAudioData] = useState<Float32Array[]>([]);
+    const audioContextRef = useRef<AudioContext | null>(null);
+    const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+    const processorRef = useRef<ScriptProcessorNode | null>(null);
+    const streamRef = useRef<MediaStream | null>(null);
 
     // Permanent welcome message
     const welcomeText = "Bonjour ! Je suis votre assistant commercial.\n\nJe peux vous aider à obtenir des données précises sur les importations, exportations, et autres statistiques commerciales de la Tunisie. Posez-moi vos questions en langage naturel, et je vous répondrai avec des chiffres clairs et structurés.";
@@ -114,47 +161,28 @@ export default function Chatbot() {
         }
     }, [messages]);
 
-    // ----- STT functions -----
+    // ----- STT functions (Web Audio API) -----
     const startRecording = async () => {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const recorder = new MediaRecorder(stream);
-            setMediaRecorder(recorder);
-            setAudioChunks([]);
+            streamRef.current = stream;
+            const audioContext = new AudioContext({ sampleRate: 16000 });
+            audioContextRef.current = audioContext;
+            const source = audioContext.createMediaStreamSource(stream);
+            sourceRef.current = source;
+            const processor = audioContext.createScriptProcessor(4096, 1, 1);
+            processorRef.current = processor;
 
-            recorder.ondataavailable = (event) => {
-                if (event.data.size > 0) {
-                    setAudioChunks((prev) => [...prev, event.data]);
-                }
+            audioData.length = 0; // reset
+
+            processor.onaudioprocess = (e) => {
+                const inputData = e.inputBuffer.getChannelData(0);
+                setAudioData((prev) => [...prev, new Float32Array(inputData)]);
             };
 
-            recorder.onstop = async () => {
-                const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
-                setIsProcessingSTT(true);
-                const formData = new FormData();
-                formData.append('audio', audioBlob, 'recording.webm');
+            source.connect(processor);
+            processor.connect(audioContext.destination);
 
-                try {
-                    const res = await fetch('http://localhost:8000/stt', {
-                        method: 'POST',
-                        body: formData,
-                    });
-                    const data = await res.json();
-                    if (data.text) {
-                        setInput(data.text);
-                    } else {
-                        console.error('STT error:', data.error);
-                    }
-                } catch (err) {
-                    console.error('STT fetch error:', err);
-                } finally {
-                    setIsProcessingSTT(false);
-                    setAudioChunks([]);
-                    stream.getTracks().forEach(track => track.stop());
-                }
-            };
-
-            recorder.start();
             setIsRecording(true);
         } catch (err) {
             console.error('Microphone access denied:', err);
@@ -162,24 +190,63 @@ export default function Chatbot() {
     };
 
     const stopRecording = () => {
-        if (mediaRecorder && isRecording) {
-            mediaRecorder.stop();
+        if (audioContextRef.current && sourceRef.current && processorRef.current) {
+            sourceRef.current.disconnect();
+            processorRef.current.disconnect();
+            audioContextRef.current.close();
+            if (streamRef.current) {
+                streamRef.current.getTracks().forEach(track => track.stop());
+            }
             setIsRecording(false);
+            setIsProcessingSTT(true);
+
+            // Convert audioData to WAV
+            const wavBlob = float32ArrayToWav(audioData, 16000);
+
+            const formData = new FormData();
+            formData.append('audio', wavBlob, 'recording.wav');
+
+            fetch('http://localhost:8000/stt', {
+                method: 'POST',
+                body: formData,
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.text) {
+                        // Set input field and send immediately
+                        setInput(data.text);
+                        sendMessage(data.text); // <-- auto‑send
+                    } else {
+                        console.error('STT error:', data.error);
+                    }
+                })
+                .catch(err => console.error('STT fetch error:', err))
+                .finally(() => {
+                    setIsProcessingSTT(false);
+                    setAudioData([]);
+                });
+
+            // Cleanup refs
+            audioContextRef.current = null;
+            sourceRef.current = null;
+            processorRef.current = null;
+            streamRef.current = null;
         }
     };
 
-    // ----- Send message -----
-    const sendMessage = async () => {
-        if (!input.trim() || loading || !sessionId) return;
+    // ----- Send message (now accepts optional text) -----
+    const sendMessage = async (messageText?: string) => {
+        const textToSend = (messageText || input).trim();
+        if (!textToSend || loading || !sessionId) return;
 
         const userMessage: Message = {
             id: Date.now().toString(),
             role: 'user',
-            content: input.trim(),
+            content: textToSend,
             timestamp: new Date(),
         };
         setMessages((prev) => [...prev, userMessage]);
-        setInput('');
+        setInput(''); // clear input
         setLoading(true);
 
         try {
@@ -189,7 +256,7 @@ export default function Chatbot() {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        chatInput: userMessage.content,
+                        chatInput: textToSend,
                         sessionId: sessionId,
                     }),
                 }
@@ -255,9 +322,9 @@ export default function Chatbot() {
                 <div className="fixed bottom-24 right-6 w-96 h-[500px] bg-white rounded-2xl shadow-xl border border-slate-200 flex flex-col z-50">
                     {/* Header */}
                     <div className="flex items-center justify-between p-3 border-b border-slate-200 bg-slate-50 rounded-t-2xl">
-            <span className="font-semibold text-slate-800">
-              {titleLoading ? '...' : assistantTitle}
-            </span>
+                        <span className="font-semibold text-slate-800">
+                            {titleLoading ? '...' : assistantTitle}
+                        </span>
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={clearHistory}
@@ -334,7 +401,7 @@ export default function Chatbot() {
                             {isRecording ? '⏹' : '🎤'}
                         </button>
                         <button
-                            onClick={sendMessage}
+                            onClick={() => sendMessage()}
                             disabled={loading || isProcessingSTT}
                             className="p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition disabled:opacity-50"
                         >
