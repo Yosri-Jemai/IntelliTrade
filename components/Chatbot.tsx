@@ -62,7 +62,16 @@ function writeString(view: DataView, offset: number, string: string) {
     }
 }
 
-export default function Chatbot() {
+// ----------------------------------------------------------------------------
+// Chatbot component – accepts workspaceId and fullscreen prop
+// ----------------------------------------------------------------------------
+export default function Chatbot({
+                                    workspaceId,
+                                    fullscreen = false,
+                                }: {
+    workspaceId?: number;
+    fullscreen?: boolean;
+}) {
     const locale = useLocale();
     const skipTranslation = locale === 'fr';
 
@@ -173,7 +182,7 @@ export default function Chatbot() {
             const processor = audioContext.createScriptProcessor(4096, 1, 1);
             processorRef.current = processor;
 
-            audioData.length = 0; // reset
+            setAudioData([]); // reset
 
             processor.onaudioprocess = (e) => {
                 const inputData = e.inputBuffer.getChannelData(0);
@@ -210,17 +219,17 @@ export default function Chatbot() {
                 method: 'POST',
                 body: formData,
             })
-                .then(res => res.json())
-                .then(data => {
+                .then((res) => res.json())
+                .then((data) => {
                     if (data.text) {
                         // Set input field and send immediately
                         setInput(data.text);
-                        sendMessage(data.text); // <-- auto‑send
+                        sendMessage(data.text);
                     } else {
                         console.error('STT error:', data.error);
                     }
                 })
-                .catch(err => console.error('STT fetch error:', err))
+                .catch((err) => console.error('STT fetch error:', err))
                 .finally(() => {
                     setIsProcessingSTT(false);
                     setAudioData([]);
@@ -249,18 +258,25 @@ export default function Chatbot() {
         setInput(''); // clear input
         setLoading(true);
 
+        // Choose the correct webhook URL based on workspaceId
+        const baseUrl = workspaceId
+            ? 'http://localhost:5678/webhook/e42de1a4-256f-4240-a25c-669eba9285ec/chat' // new workflow URL
+            : 'http://localhost:5678/webhook/87afd441-352e-4cac-a97a-120feb3a95e7/chat'; // existing
+
+        const payload: { chatInput: string; sessionId: string; workspaceId?: number } = {
+            chatInput: textToSend,
+            sessionId: sessionId,
+        };
+        if (workspaceId) {
+            payload.workspaceId = workspaceId;
+        }
+
         try {
-            const res = await fetch(
-                'http://localhost:5678/webhook/87afd441-352e-4cac-a97a-120feb3a95e7/chat',
-                {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        chatInput: textToSend,
-                        sessionId: sessionId,
-                    }),
-                }
-            );
+            const res = await fetch(baseUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
 
             const text = await res.text();
             console.log('Raw response:', text);
@@ -307,6 +323,104 @@ export default function Chatbot() {
         }
     };
 
+    // ----- Render logic -----
+    // If fullscreen, render the chat directly (no floating button, no toggle)
+    if (fullscreen) {
+        return (
+            <div className="flex flex-col h-full bg-white rounded-xl shadow-md border border-slate-200">
+                {/* Header */}
+                <div className="flex items-center justify-between p-3 border-b border-slate-200 bg-slate-50 rounded-t-xl">
+                    <span className="font-semibold text-slate-800">
+                        {titleLoading ? '...' : assistantTitle}
+                    </span>
+                    <button
+                        onClick={clearHistory}
+                        className="text-xs text-slate-400 hover:text-slate-600 transition"
+                        title={clearLoading ? 'Effacer l\'historique' : clearHistoryLabel}
+                    >
+                        🗑️
+                    </button>
+                </div>
+
+                {/* Messages */}
+                <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                    {/* Permanent welcome message */}
+                    <div className="p-2 rounded-lg max-w-[80%] bg-slate-100">
+                        <div className="text-sm text-slate-800 whitespace-pre-wrap">
+                            {welcomeLoading ? '...' : translatedWelcome}
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-1 text-right">
+                            {new Date().toLocaleTimeString()}
+                        </div>
+                    </div>
+
+                    {/* Conversation messages */}
+                    {messages.map((msg) => (
+                        <div
+                            key={msg.id}
+                            className={`p-2 rounded-lg max-w-[80%] ${
+                                msg.role === 'user'
+                                    ? 'bg-blue-100 ml-auto'
+                                    : 'bg-slate-100'
+                            }`}
+                        >
+                            <div className="text-sm text-slate-800 whitespace-pre-wrap">
+                                {msg.content}
+                            </div>
+                            <div className="text-[10px] text-slate-400 mt-1 text-right">
+                                {new Date(msg.timestamp).toLocaleTimeString()}
+                            </div>
+                        </div>
+                    ))}
+                    {loading && (
+                        <div className="bg-slate-100 p-2 rounded-lg max-w-[80%]">
+                            <span className="text-sm text-slate-500">…</span>
+                        </div>
+                    )}
+                    <div ref={messagesEndRef} />
+                </div>
+
+                {/* Input area with microphone */}
+                <div className="p-3 border-t border-slate-200 flex gap-2">
+                    <input
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                        placeholder={placeholderLoading ? 'Écrivez votre question...' : placeholder}
+                        className="flex-1 p-2 border border-slate-300 rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                        disabled={loading || isProcessingSTT}
+                    />
+                    <button
+                        onClick={isRecording ? stopRecording : startRecording}
+                        disabled={loading || isProcessingSTT}
+                        className={`p-2 rounded-lg transition ${
+                            isRecording ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'
+                        } text-white disabled:opacity-50`}
+                        title={
+                            isRecording
+                                ? micStopLoading
+                                    ? 'Arrêter l\'enregistrement'
+                                    : micTooltipStop
+                                : micStartLoading
+                                    ? 'Démarrer la dictée vocale'
+                                    : micTooltipStart
+                        }
+                    >
+                        {isRecording ? '⏹' : '🎤'}
+                    </button>
+                    <button
+                        onClick={() => sendMessage()}
+                        disabled={loading || isProcessingSTT}
+                        className="p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition disabled:opacity-50"
+                    >
+                        {sendLoading ? '...' : sendLabel}
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    // ----- Non‑fullscreen mode (floating button + popup) -----
     return (
         <>
             {/* Floating button */}
@@ -396,7 +510,15 @@ export default function Chatbot() {
                             className={`p-2 rounded-lg transition ${
                                 isRecording ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'
                             } text-white disabled:opacity-50`}
-                            title={isRecording ? (micStopLoading ? 'Arrêter l\'enregistrement' : micTooltipStop) : (micStartLoading ? 'Démarrer la dictée vocale' : micTooltipStart)}
+                            title={
+                                isRecording
+                                    ? micStopLoading
+                                        ? 'Arrêter l\'enregistrement'
+                                        : micTooltipStop
+                                    : micStartLoading
+                                        ? 'Démarrer la dictée vocale'
+                                        : micTooltipStart
+                            }
                         >
                             {isRecording ? '⏹' : '🎤'}
                         </button>

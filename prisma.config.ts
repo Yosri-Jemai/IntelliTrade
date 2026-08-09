@@ -13,7 +13,8 @@ export default defineConfig({
     tables: {
         external: [
             'public.commodity_trade_statistics', // ← schema.table
-            'public.n8n_chat_histories',        // ← schema.table
+            'public.n8n_chat_histories',
+            'public.alerts',// ← schema.table
         ],
     },
     migrations: {

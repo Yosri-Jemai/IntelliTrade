@@ -88,6 +88,7 @@ export default function Navbar() {
         { label: homeLoading ? '...' : homeLabel, path: '/home' },
         { label: generateLoading ? '...' : generateLabelFinal, path: '/generate' },
         { label: historyLoading ? '...' : historyLabel, path: '/history' },
+        { label: 'Workspaces', path: '/workspaces' },
     ];
 
     if (userRole === 'admin' || userRole === 'employee') {

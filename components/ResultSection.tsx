@@ -5,6 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useTranslate } from '@/lib/hooks/useTranslate';
 import { useLocale } from '@/lib/hooks/useLocale';
 
+interface Workspace {
+    id: number;
+    name: string;
+}
+
 interface ResultSectionProps {
     visible: boolean;
     title: string;
@@ -22,7 +27,13 @@ export default function ResultSection({ visible, title, pdfUrl, question, type }
     const [isFavorite, setIsFavorite] = useState(false);
     const [isSaved, setIsSaved] = useState(false);
     const [saveMessage, setSaveMessage] = useState('');
+    const [reportId, setReportId] = useState<number | null>(null); // stored after save
 
+    // Workspace state
+    const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+    const [selectedWorkspace, setSelectedWorkspace] = useState<number | null>(null);
+
+    // Translations
     const { translated: downloadLabel, loading: downloadLoading } = useTranslate('Download', {
         sourceLang: 'en',
         skip: skipTranslation,
@@ -56,6 +67,23 @@ export default function ResultSection({ visible, title, pdfUrl, question, type }
         skip: skipTranslation,
     });
 
+    // Fetch workspaces
+    useEffect(() => {
+        const fetchWorkspaces = async () => {
+            try {
+                const res = await fetch('/api/workspaces');
+                if (res.ok) {
+                    const data = await res.json();
+                    setWorkspaces(data);
+                }
+            } catch (e) {
+                console.error('Failed to fetch workspaces', e);
+            }
+        };
+        fetchWorkspaces();
+    }, []);
+
+    // Update iframe and download link
     useEffect(() => {
         if (visible && pdfUrl) {
             if (iframeRef.current) iframeRef.current.src = pdfUrl;
@@ -86,7 +114,9 @@ export default function ResultSection({ visible, title, pdfUrl, question, type }
                         filename: `${type}-${Date.now()}.pdf`,
                     }),
                 });
+                const data = await res.json();
                 if (res.ok) {
+                    setReportId(data.reportId); // store the report ID
                     setIsSaved(true);
                     setSaveMessage(savedMsgLoading ? '✅ Saved to history' : savedMsg);
                     setTimeout(() => {
@@ -100,6 +130,28 @@ export default function ResultSection({ visible, title, pdfUrl, question, type }
             reader.readAsDataURL(blob);
         } catch {
             setSaveMessage(errorSavingLoading ? '❌ Error saving' : errorSaving);
+        }
+    };
+
+    const addToWorkspace = async () => {
+        if (!selectedWorkspace || !reportId) {
+            alert('Veuillez sélectionner un workspace et sauvegarder le rapport d\'abord.');
+            return;
+        }
+        try {
+            const res = await fetch(`/api/workspaces/${selectedWorkspace}/reports`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reportId }),
+            });
+            if (res.ok) {
+                alert('Rapport ajouté au workspace avec succès !');
+            } else {
+                const error = await res.json();
+                alert('Erreur : ' + (error.error || 'Impossible d\'ajouter le rapport.'));
+            }
+        } catch (e) {
+            alert('Erreur réseau : ' + (e instanceof Error ? e.message : ''));
         }
     };
 
@@ -151,6 +203,28 @@ export default function ResultSection({ visible, title, pdfUrl, question, type }
                     >
                         📁
                     </button>
+
+                    {/* Add to Workspace */}
+                    <div className="flex items-center gap-1 ml-2">
+                        <select
+                            value={selectedWorkspace || ''}
+                            onChange={(e) => setSelectedWorkspace(parseInt(e.target.value))}
+                            className="border border-slate-300 rounded-lg text-sm p-1.5 bg-white text-slate-800"
+                        >
+                            <option value="">Workspace</option>
+                            {workspaces.map((ws) => (
+                                <option key={ws.id} value={ws.id}>
+                                    {ws.name}
+                                </option>
+                            ))}
+                        </select>
+                        <button
+                            onClick={addToWorkspace}
+                            className="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-blue-700 transition"
+                        >
+                            Ajouter
+                        </button>
+                    </div>
                 </div>
             </div>
 

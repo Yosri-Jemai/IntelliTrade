@@ -13,6 +13,11 @@ model User {
   role      String   @default("employee")
   reports   Report[]
   emailLogs EmailLog[]
+
+  // 👇 NEW: opposite relations for workspaces
+  workspacesOwned     Workspace[]        @relation("WorkspaceOwner")
+  workspaceMemberships WorkspaceMember[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -26,6 +31,10 @@ model Report {
   pdfData   Bytes
   filename  String
   emailLogs EmailLog[]
+
+  // 👇 NEW: opposite relation for workspace reports
+  workspaceReports WorkspaceReport[]
+
   createdAt DateTime @default(now())
 }
 
@@ -35,6 +44,46 @@ model EmailLog {
   user         User     @relation(fields: [userId], references: [id])
   reportId     Int
   report       Report   @relation(fields: [reportId], references: [id])
-  recipient    String   // email address
+  recipient    String
   sentAt       DateTime @default(now())
+}
+
+model Workspace {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  ownerId     Int
+  owner       User     @relation("WorkspaceOwner", fields: [ownerId], references: [id])
+  members     WorkspaceMember[]
+  reports     WorkspaceReport[]
+  insights    WorkspaceInsight[]
+  createdAt   DateTime @default(now())
+}
+
+model WorkspaceMember {
+  id          Int      @id @default(autoincrement())
+  workspaceId Int
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id])
+  role        String   @default("viewer") // "admin", "editor", "viewer"
+}
+
+model WorkspaceReport {
+  id          Int      @id @default(autoincrement())
+  workspaceId Int
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  reportId    Int
+  report      Report   @relation(fields: [reportId], references: [id])
+  addedAt     DateTime @default(now())
+}
+
+model WorkspaceInsight {
+  id          Int      @id @default(autoincrement())
+  workspaceId Int
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  type        String   // "summary", "alert", "correlation"
+  content     String
+  metadata    Json?    // optional, e.g., { reportIds: [1,2] }
+  createdAt   DateTime @default(now())
 }
