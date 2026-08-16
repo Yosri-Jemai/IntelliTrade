@@ -12,7 +12,7 @@ export default function HomePage() {
 
     // Translate all static texts
     const { translated: title, loading: titleLoading } = useTranslate(
-        'Plateforme d\'intelligence commerciale',
+        'Plateforme IntelliTrade',
         { sourceLang: 'fr', skip: skipTranslation }
     );
     const { translated: subtitle, loading: subtitleLoading } = useTranslate(

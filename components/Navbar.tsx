@@ -99,7 +99,7 @@ export default function Navbar() {
         });
     }
 
-    const { translated: logoText, loading: logoLoading } = useTranslate('Trade Intel', {
+    const { translated: logoText, loading: logoLoading } = useTranslate('IntelliTrade', {
         sourceLang: 'en',
         skip: locale === 'en',
     });

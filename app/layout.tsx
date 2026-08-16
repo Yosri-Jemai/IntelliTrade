@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-    title: "Trade Intelligence Platform",
+    title: "IntelliTrade Platform",
     description: "Generate PDF reports and visual chart analysis from commodity trade data",
 };
 

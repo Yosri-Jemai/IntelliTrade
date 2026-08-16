@@ -17,7 +17,7 @@ export default function LoginPage() {
     const [loading, setLoading] = useState(false);
 
     // Translate UI texts
-    const { translated: title, loading: titleLoading } = useTranslate('Intelligence Commerciale', { sourceLang: 'fr', skip: skipTranslation });
+    const { translated: title, loading: titleLoading } = useTranslate('IntelliTrade', { sourceLang: 'fr', skip: skipTranslation });
     const { translated: subtitle, loading: subtitleLoading } = useTranslate('Office du Commerce de la Tunisie', { sourceLang: 'fr', skip: skipTranslation });
     const { translated: emailLabel, loading: emailLabelLoading } = useTranslate('Email', { sourceLang: 'fr', skip: skipTranslation });
     const { translated: passwordLabel, loading: passwordLabelLoading } = useTranslate('Mot de passe', { sourceLang: 'fr', skip: skipTranslation });
